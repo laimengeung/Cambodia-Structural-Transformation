@@ -43,9 +43,10 @@ streamlit run app.py
 
 The dashboard follows your device's light or dark setting. To switch it yourself, open the ⋮ menu at the top right, then Settings.
 
-To rebuild every result from the raw data, run these in order, then the checks:
+To run the notebooks, or rebuild every result from the raw data, install the full list first. Run these in order, then the checks:
 
 ```
+pip install -r requirements-dev.txt
 python src/clean.py
 python src/shift_share.py
 python src/panel_fe.py
