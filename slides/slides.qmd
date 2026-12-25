@@ -626,7 +626,7 @@ No neural network, because there are too few countries.
 </div>
 ```
 
-Seven pages, built with Streamlit, running at `localhost:8501`
+Seven pages, built with Streamlit: [cambodia-structural-transformation.streamlit.app](https://cambodia-structural-transformation.streamlit.app/)
 
 ::: {.notes}
 Start the app before the talk: streamlit run app.py

@@ -1,5 +1,9 @@
 # Structural Transformation and Productivity in Cambodia
 
+**Live dashboard:** https://cambodia-structural-transformation.streamlit.app/
+
+**Slides:** https://laimengeung.github.io/Cambodia-Structural-Transformation/slides/slides.html
+
 **Question:** how much of Cambodia's growth came from workers moving out of farming, how much from sectors improving on their own, and has the moving stopped?
 
 ## Main findings
