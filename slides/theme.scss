@@ -1,0 +1,105 @@
+/*-- scss:defaults --*/
+$body-color: #262730;
+$link-color: #257de0;
+$font-family-sans-serif: "Source Sans Pro", "Segoe UI", Arial, sans-serif;
+$presentation-font-size-root: 28px;
+$presentation-heading-font-weight: 600;
+$presentation-h2-font-size: 1.45em;
+$presentation-slide-text-align: left;
+$code-block-font-size: 0.66em;
+
+/*-- scss:rules --*/
+.reveal h2 { line-height: 1.15; margin-bottom: 0.6em; letter-spacing: -0.01em; }
+.reveal .slide-number { font-size: 16px; color: #666; }
+.reveal div.sourceCode { border: 1px solid #e3e3e6; border-radius: 6px; background: #f8f8f9; box-shadow: none; }
+.reveal pre.sourceCode code { max-height: none; padding: 0.7em 0.9em; }
+.reveal .cell-output-stdout pre code { font-size: 1.25em; font-weight: 600; padding: 0.3em 0; background: none; }
+.reveal .cell-output-stdout pre { box-shadow: none; border: none; background: none; }
+.reveal table { font-size: 0.8em; margin: 0.4em 0; }
+.reveal math[display="block"] { text-align: left; margin: 0 0 0.6em; }
+.note { font-size: 0.68em; color: #5a5b66; }
+.improving { color: #008a17; font-weight: 600; }
+.moving { color: #6a4ce2; font-weight: 600; }
+
+
+.reveal .big { font-size: 1.25em; font-weight: 600; line-height: 1.3; margin: 0.2em 0 0.9em; }
+.reveal .small table, .reveal .small { font-size: 0.82em; }
+.reveal table td, .reveal table th { padding: 0.35em 0.9em 0.35em 0; vertical-align: top; }
+.reveal .takeaway { margin-top: 0.3em; }
+.flow { display: flex; align-items: stretch; gap: 14px; margin: 0.6em 0 1.1em; }
+.flow > div { flex: 1; border: 1px solid #d5d5da; border-radius: 6px; padding: 14px 16px; font-size: 0.72em; line-height: 1.4; }
+.flow > div b { display: block; font-size: 1.15em; margin-bottom: 4px; }
+.flow > span { align-self: center; color: #8a8b95; font-size: 1.1em; }
+.shots { display: flex; gap: 16px; }
+.shots figure { flex: 1; margin: 0; }
+.shots img { width: 100%; margin: 0; border: 1px solid #d5d5da; border-radius: 4px; }
+.shots figcaption { font-size: 0.72em; line-height: 1.35; margin-top: 8px; }
+.shots .figure { font-size: 1.75em; font-weight: 600; line-height: 1.3; }
+.shots .credit { font-size: 0.75em; color: #5a5b66; }
+.shots .credit a { color: inherit; text-decoration: underline; }
+
+/* ---- New look: colours in one place ---- */
+:root { --brand: #1f3b63; --accent: #b4482b; --tint: #eef2f8; --rule: #c5d0e0; }
+
+.reveal h2, .reveal strong { color: var(--brand); }
+
+/* Running header: section on the left, topic on the right, line underneath */
+.reveal .slides section[data-section] { padding-top: 66px; }
+.reveal .slides section[data-section]::before,
+.reveal .slides section[data-section]::after { position: absolute; top: 0; font-size: 18px; line-height: 26px; height: 32px; }
+.reveal .slides section[data-section]::before { content: attr(data-section); left: 0; width: 100%; font-weight: 600; color: var(--brand); border-bottom: 2px solid var(--brand); }
+.reveal .slides section[data-section]::after { content: attr(data-topic); right: 0; color: #5a5b66; }
+
+/* Tables */
+.reveal table thead th { background: var(--tint); color: var(--brand); border-bottom: 2px solid var(--brand); }
+.reveal table td, .reveal table th { padding: 0.4em 0.8em; }
+.reveal table tbody td { border-bottom: 1px solid var(--rule); }
+
+/* Main finding */
+.finding { background: var(--tint); border-radius: 6px; padding: 0.55em 0.9em; margin-top: 0.4em; }
+.finding p { margin: 0; }
+.reveal .finding ul { margin: 0 0 0 1.1em; }
+.finding li { margin: 0.1em 0; line-height: 1.3; }
+.finding:has(ul) { font-size: 0.86em; padding: 0.45em 0.9em; }
+.finding strong { color: var(--accent); }
+
+/* Contents */
+.contents { margin-top: 0.7em; }
+.contents a { display: grid; grid-template-columns: 90px 1fr 90px; align-items: baseline; padding: 19px 0; border-bottom: 1px solid var(--rule); color: var(--brand); text-decoration: none; font-weight: 600; font-size: 1.35em; line-height: 1.2; }
+.contents a span:first-child { font-size: 1.15em; }
+.contents a span:last-child { text-align: right; font-weight: 400; font-size: 0.75em; color: #5a5b66; }
+
+/* Photos beside text */
+.photo { margin: 0; }
+.reveal .photo img { width: 100%; max-width: 100%; margin: 0; border-radius: 4px; display: block; }
+.photo figcaption { font-size: 0.55em; color: #5a5b66; margin-top: 6px; line-height: 1.3; }
+.reveal .photo.tall img { aspect-ratio: 1 / 1.22; object-fit: cover; }  /* any photo dropped in here fits */
+.photo.map { position: relative; }
+.photo.map .pin { position: absolute; left: 32.5%; top: 21%; transform: translateX(-50%); color: #fff; font-size: 0.55em; font-weight: 600; }
+
+/* Title and closing slides: text on the left, framed photo on the right */
+.reveal .slides section#title-slide, .reveal .slides section.closing { height: 720px; text-align: left; }
+.cover-text { position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
+.reveal .cover-text p { margin: 0; }
+.reveal .cover-text .title { margin: 0; color: var(--brand); font-size: 2.2em; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; }
+.reveal .cover-text .subtitle { margin-top: 0.8em; color: #5a5b66; line-height: 1.35; }
+.reveal .cover-text .author { margin-top: 1.8em; font-weight: 600; }
+.cover-text .affiliation { font-size: 0.8em; color: #5a5b66; }
+#title-slide .cover-text { width: 700px; }
+.closing .cover-text { width: 340px; }
+
+/* The frame: white mat, thin navy line */
+.reveal .framed { position: absolute; margin: 0; right: 14px; top: 50%; transform: translateY(-50%); }
+.reveal .framed img { display: block; width: 100%; max-width: 100%; margin: 0; border: 12px solid #fff; outline: 2px solid var(--brand); box-shadow: 0 8px 26px rgba(31, 59, 99, 0.22); box-sizing: border-box; }
+.framed.portrait { width: 400px; }
+.framed.landscape { width: 800px; }
+.framed figcaption { font-size: 0.6em; color: #5a5b66; margin-top: 12px; }
+
+.reveal .progress { color: var(--brand); }
+.reveal .slide-menu-button .fa-bars::before { filter: grayscale(1) brightness(0.6); }
+
+/* References */
+.refs { font-size: 0.74em; }
+.refs p { margin: 0 0 0.65em; line-height: 1.35; }
+.refs strong { font-size: 1.15em; }
+.aiuse { font-size: 0.82em; }

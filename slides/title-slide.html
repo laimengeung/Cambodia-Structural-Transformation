@@ -1,0 +1,15 @@
+<section id="title-slide" class="quarto-title-block">
+<div class="cover-text">
+<h1 class="title">$title$</h1>
+$if(subtitle)$
+<p class="subtitle">$subtitle$</p>
+$endif$
+$for(by-author)$
+<p class="author">$by-author.name.literal$</p>
+$for(by-author.affiliations)$
+<p class="affiliation">$it.name$</p>
+$endfor$
+$endfor$
+</div>
+<figure class="framed portrait"><img src="img/title.jpg" alt="A farmer ploughing a flooded rice field with two oxen"></figure>
+</section>

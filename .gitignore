@@ -1,0 +1,27 @@
+# Miscellaneous
+misc/
+
+# Local tool settings and secrets
+.claude/
+.vscode/
+.idea/
+.env
+.streamlit/secrets.toml
+
+# Python and notebooks
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Quarto working files (slides.html itself is kept)
+.quarto/
+slides/plotly.min.js
+slides/*_files/
+
+# System files
+.DS_Store
+Thumbs.db
+desktop.ini

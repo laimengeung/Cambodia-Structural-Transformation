@@ -1,0 +1,758 @@
+---
+title: "Structural Transformation and Productivity in Cambodia"
+subtitle: "How much growth came from workers moving, how much from sectors improving, and has the moving stopped?"
+author:
+  - name: "Eung Laimeng"
+    affiliations: "Lecturer: Chen Sovann"
+format:
+  revealjs:
+    theme: [default, theme.scss]
+    template-partials: [title-slide.html]
+    width: 1280
+    height: 720
+    margin: 0.06
+    slide-number: c/t
+    embed-resources: true
+    html-math-method: mathml
+    highlight-style: github
+execute:
+  echo: false
+  warning: false
+jupyter: python3
+---
+
+```{python}
+import numpy as np
+import pandas as pd
+from IPython.display import Markdown
+
+import charts as c
+```
+
+```{python}
+# Every number typed in the slide text is checked here. A wrong one stops the render.
+s = c.load("shift_share_summary").query("sectors == 3").set_index(["source", "start", "end"]).moving_share
+z = c.load("shift_share_all_dates")
+long = z[(z.end - z.start >= 20) & z.source.isin(["ILOSTAT", "ETD"])].moving_share
+stall = z[(z.source == "ILOSTAT") & (z.end >= 2021)].set_index("start").moving_share
+fe = c.load("fe_results").query("variable == 'agr_share'").set_index("model")
+rmse = c.load("pred_numbers_scores").set_index("model").rmse
+auc = c.load("pred_classes_scores").set_index("model").auc
+back = c.load("pred_backtest").pivot(index="year", columns="model", values="rmse")
+near = c.load("cambodia_neighbours").pivot(index="rank", columns="window", values="country")
+kh = c.load("pred_numbers_test").query("iso3 == 'KHM'").set_index("year")
+k = c.load("cluster_choice_of_k").query("chosen")
+farm, each_all = c.farm_share(), c.output_per_worker()
+sector_now = c.cambodia().query("year == 2025").set_index("sector").productivity
+usable = c.load("panel").query("usable and in_etd")
+
+checks = {
+    "farm share 77 to 37": (round(farm[1994]), round(farm[2025])) == (77, 37),
+    "left out": sorted(c.load("panel_dropped").iso3) == ["MMR", "MOZ", "MWI", "NGA", "TWN", "TZA"]
+    and c.load("panel_dropped").set_index("iso3").complete_years[["MWI", "TZA"]].tolist() == [7, 8],
+    "94% of country-years": round(100 * len(usable) / (45 * 33)) == 94,
+    "slope without controls 1.9": round(-100 * fe.coef["2 Country + year effects"], 1) == 1.9,
+    "photo slide shares": {n: (round(100 * g.iloc[0]), round(100 * g.iloc[-1])) for n, g in c.cambodia().sort_values("year").groupby("sector").job_share}
+    == {"Agriculture": (77, 37), "Industry": (5, 26), "Services": (18, 36)},
+    "neighbours: Vietnam 42 to 25, Cambodia 37": [round(c.load("panel").set_index(["iso3", "year"]).agr_share[k]) for k in
+                                                  (("VNM", 2016), ("VNM", 2025), ("KHM", 2025))] == [42, 25, 37]
+    and round(c.load("panel").set_index(["iso3", "year"]).agr_share["KHM", 2016]) in (37, 38),
+    "output 3.3 times": round(each_all[2025] / each_all[1994], 1) == 3.3,
+    "industry 4.8 times farming": round(sector_now.Industry / sector_now.Agriculture, 1) == 4.8,
+    "farm share 2018: 39 and 50": (round(farm[2018]), round(c.farm_share("ETD")[2018])) == (39, 50),
+    "moving 56 and 55": (round(s["ILOSTAT", 1994, 2018]), round(s["ETD", 1994, 2018])) == (56, 55),
+    "2004-2011: 36 and 10": (round(s["ILOSTAT", 2004, 2011]), round(s["ETD", 2004, 2011])) == (36, 10),
+    "20+ years: 46 to 62": (round(long.min()), round(long.max())) == (46, 62),
+    "from 2016: 2 to 7": (round(stall[2016].min()), round(stall[2016].max())) == (2, 7),
+    "from 2018: 13 to 56": (round(stall[2018].min()), round(stall[2018].max())) == (13, 56),
+    "FE 5.1, 1.8, 0.7, 1.0": [round(-100 * fe.coef[m], 1) for m in ("1 No fixed effects", "3 + controls (preferred)",
+                              "4 + human and physical capital", "ETD jobs and output data")] == [5.1, 1.8, 0.7, 1.0],
+    "13 models, all same sign": len(fe) == 13 and (fe.coef < 0).all(),
+    "panel 45 countries, 1389 rows": (usable.iso3.nunique(), len(usable)) == (45, 1389),
+    "ASEAN p 0.09": round(fe.p_boot["ASEAN only (9 countries)"], 2) == 0.09,
+    "neighbours": near.early[:3].tolist() == ["Kenya", "Burkina Faso", "Cameroon"] and near.late[:3].tolist() == ["Vietnam", "Morocco", "India"],
+    "silhouette 0.23": round(k.silhouette.item(), 2) == 0.23,
+    "42 countries": c.load("clusters").iso3.nunique() == 42,
+    "ridge best, 6% better": rmse.idxmin() == "Ridge" and round(100 * (1 - rmse.Ridge / rmse["Average (baseline)"])) == 6,
+    "13 of 16 years": ((back.Ridge < back["Average (baseline)"]).sum(), len(back)) == (13, 16),
+    "AUC 0.69, 0.69, 0.63": [round(auc[m], 2) for m in ("Naive Bayes", "Fast before, fast again (baseline)", "Decision tree")] == [0.69, 0.69, 0.63],
+    "0.8 points too high": round(c.load("pred_numbers_test").error.mean(), 1) == 0.8,
+    "Cambodia 2017-2019": (kh.Ridge.loc[2017:2019].round(1).min(), kh.Ridge.loc[2017:2019].round(1).max(), kh.target.loc[2017:2019].round(1).min(),
+                           kh.target.loc[2017:2019].round(1).max()) == (3.8, 4.0, 2.0, 2.3),
+}
+wrong = [name for name, ok in checks.items() if not ok]
+assert not wrong, f"Slide text no longer matches the results: {wrong}"
+```
+
+## Contents {data-section="Structural Transformation and Productivity in Cambodia" data-topic="Contents"}
+
+```{=html}
+<div class="contents">
+<a href="#/part-1"><span>1</span><span>Introduction</span><span>3</span></a>
+<a href="#/part-2"><span>2</span><span>Data</span><span>6</span></a>
+<a href="#/part-3"><span>3</span><span>Cambodia's transformation</span><span>11</span></a>
+<a href="#/part-4"><span>4</span><span>Across countries</span><span>15</span></a>
+<a href="#/part-5"><span>5</span><span>Demo and conclusion</span><span>21</span></a>
+</div>
+```
+
+## Cambodia's work shifted from rice fields to factories and services {#part-1 data-section="1 Introduction" data-topic="1.1 The shift"}
+
+```{=html}
+<div class="shots">
+<figure><img src="img/farming.jpg" alt="Farmers planting rice by hand in a flooded field"><figcaption><span class="figure">77% → 37%</span> of jobs in <b>farming</b><br><span class="credit">Planting rice, 2004</span></figcaption></figure>
+<figure><img src="img/industry.jpg" alt="Garment workers riding home on motorcycle trailers"><figcaption><span class="figure">5% → 26%</span> of jobs in <b>industry</b><br><span class="credit">Garment workers going home, 2005</span></figcaption></figure>
+<figure><img src="img/services.jpg" alt="Food carts outside Phnom Penh Central Market"><figcaption><span class="figure">18% → 36%</span> of jobs in <b>services</b><br><span class="credit">Food carts, Phnom Penh</span></figcaption></figure>
+</div>
+```
+
+::: {.finding}
+Share of all jobs, 1994 → 2025. This shift is called **structural transformation**.
+:::
+
+::: {.notes}
+Industry includes garments, construction, mining and utilities. Services includes trade, transport, tourism and government.
+It is the shares that changed. The number of farm workers is not lower than in 1994, because the workforce grew.
+Source: ILOSTAT. The photos are illustrations, not data.
+:::
+
+## Cambodia's farm share of jobs halved, and output per worker tripled {data-section="1 Introduction" data-topic="1.2 Jobs and output"}
+
+:::: {.columns}
+::: {.column width="50%"}
+**Jobs in farming, % of all jobs**
+
+```{python}
+c.show(c.single_line(c.farm_share(), 590, 385, "", "{:.0f}%", 90))
+```
+:::
+::: {.column width="50%"}
+**Output per worker, 2015 US dollars**
+
+```{python}
+c.show(c.single_line(c.output_per_worker(), 590, 385, "", "${:,.0f}", 4400))
+```
+:::
+::::
+
+::: {.finding}
+How much did moving out of farming add to that growth?
+:::
+
+::: {.notes}
+Farm share fell from 77% to 37% between 1994 and 2025. Output per worker is 3.3 times higher.
+It is the share that fell. The number of farm workers is not lower than in 1994, because the workforce grew.
+Source: World Bank output, ILOSTAT jobs.
+:::
+
+## The question: what drove this growth, and can it continue? {data-section="1 Introduction" data-topic="1.3 Question and methods"}
+
+::::: {.columns}
+:::: {.column width="69%"}
+::: {.big}
+How much came from workers moving, how much from sectors improving, and has the moving stopped?
+:::
+
+::: {.small}
+| | Question | Method |
+|---|---|---|
+| 1 | What drove Cambodia's growth, and when? | Shift-share |
+| 2 | Does less farming go with higher output in other countries too? | Panel fixed effects |
+| 3 | Which countries does Cambodia resemble, and has that changed? | Clustering |
+| 4 | Can a country's structure predict its growth? | Ridge, lasso, naive Bayes, decision tree |
+
+: {tbl-colwidths="[6,56,38]"}
+:::
+::::
+:::: {.column width="4%"}
+::::
+:::: {.column width="27%"}
+```{=html}
+<figure class="photo"><img src="img/road.jpg" alt="A flyover leading towards a tower under construction, reflected in water"><figcaption>Phnom Penh, still building</figcaption></figure>
+```
+::::
+:::::
+
+::: {.notes}
+Why it matters: moving workers out of farming can only happen once. If it has run out, growth has to come from somewhere else.
+Questions 1 to 3 use the methods the lecturer named. Question 4 applies the models from class.
+:::
+
+## Four public sources, with one used as a second opinion {#part-2 data-section="2 Data" data-topic="2.1 Sources"}
+
+::: {.small}
+| Source | Used for | Coverage |
+|---|---|---|
+| **World Development Indicators**, World Bank | Output by sector, trade, investment, cities | 1990-2025 |
+| **ILOSTAT**, International Labour Organization | Jobs by sector | 1991-2025 |
+| **Penn World Table 11.0**, Groningen | Education and capital | up to 2023 |
+| **Economic Transformation Database (ETD)**, Groningen and UNU-WIDER | Second opinion on output and jobs | 1990-2018, 51 economies |
+:::
+
+- **Cambodia:** 3 sectors, 1994-2025
+- **Panel:** 45 countries, 1,389 country-years, 1991-2023
+
+::: {.notes}
+The first three are the datasets the lecturer suggested. I added ETD because it measures the same thing independently, so I can test the main result.
+Penn World Table has no total factor productivity for Cambodia, so the project uses output per worker.
+:::
+
+## One pipeline feeds both the dashboard and these slides {data-section="2 Data" data-topic="2.2 Tools and workflow"}
+
+```{=html}
+<div class="flow">
+<div><b>Raw data</b>4 sources, never edited</div><span>→</span>
+<div><b>Clean</b>pandas: units, regions, breaks, missing values</div><span>→</span>
+<div><b>Analyse</b>Shift-share, panel FE, clustering, prediction</div><span>→</span>
+<div><b>Saved results</b>One set of CSV files</div><span>→</span>
+<div><b>Present</b>Streamlit dashboard and Quarto slides</div>
+</div>
+```
+
+| Job | Tools |
+|---|---|
+| Data and maths | Python, pandas, NumPy, SciPy |
+| Models | scikit-learn, and a NumPy fixed effects solver checked against statsmodels |
+| Charts and output | Plotly, Streamlit, Quarto |
+| Checking | 36 automated tests with pytest |
+
+: {tbl-colwidths="[25,75]"}
+
+::: {.notes}
+Because both read the same files, the slides and dashboard cannot disagree.
+Tests include a shift-share example worked by hand, and a check that the parts add up to total growth.
+:::
+
+## Cleaning: fix errors in the data, report disagreements {data-section="2 Data" data-topic="2.3 Cleaning"}
+
+:::: {.columns}
+::: {.column width="52%"}
+::: {.small}
+| Problem | Fix |
+|---|---|
+| "Asia" listed next to countries | Removed regions |
+| Different units and layouts | Converted, joined on country and year |
+| Gaps in trade and investment | Not filled in; complete rows only |
+| Venezuela's trade recorded as 0% | Treated as missing |
+| ETD: only 700 finance workers in 1994 | Combined 12 sectors into 6 |
+| GDP falls 35% in 1994 | Started Cambodia in 1994 |
+:::
+:::
+::: {.column width="3%"}
+:::
+::: {.column width="45%"}
+**Cambodia's GDP, 1993 = 100**
+
+```{python}
+c.show(c.gdp_break())
+```
+:::
+::::
+
+::: {.finding}
+ETD shows 6% growth in 1994, so the 35% fall is **a change in the accounts**, not a real collapse.
+:::
+
+::: {.notes}
+The 1994 break showed up because one Cambodia dot sat far from the others on a chart.
+Fixing it did not change the shift-share or clustering results, and the panel result still rounds to 1.8%.
+:::
+
+## Six of 51 economies are left out for missing data {data-section="2 Data" data-topic="2.4 Who is left out"}
+
+:::: {.columns}
+::: {.column width="52%"}
+| Left out | Why |
+|---|---|
+| Myanmar, Nigeria | No trade or investment data |
+| Mozambique | No investment data |
+| Malawi, Tanzania | Only 7 and 8 complete years |
+| Taiwan | Not in World Bank data |
+:::
+::: {.column width="4%"}
+:::
+::: {.column width="44%"}
+**The rules**
+
+- Missing values are never filled in
+- A country needs at least 10 complete years
+- What remains: 45 countries and **94%** of their country-years, 1991-2023
+:::
+::::
+
+::: {.finding}
+**Does it matter?** A check on all 51 economies with ETD data points the same way: less farming, higher output (+1.0% per point, against +1.8%).
+:::
+
+::: {.notes}
+Why this matters: poorer countries are more likely to have gaps, so the panel leans towards countries with better statistics.
+Filling the gaps in would mean inventing data, so I report who is missing instead.
+The ETD check has no control variables, which is why it can use all 51 economies.
+Clustering needs 5 complete years in both periods, which also drops Laos, Ethiopia, Lesotho and Zambia.
+:::
+
+## The two sources disagree on how many people farm {data-section="2 Data" data-topic="2.5 Where sources disagree"}
+
+```{python}
+c.show(c.sources_disagree())
+```
+
+::: {.finding}
+In 2018, farming was **39%** of jobs in ILOSTAT but **50%** in ETD. Grey lines mark years when ILOSTAT says the survey changed. I cannot fix this, so I run the main analysis on both.
+:::
+
+::: {.notes}
+This is the main weakness of the data. Averaging or smoothing the two would invent data.
+The next slides show which findings survive it.
+:::
+
+## Workers moved to sectors that produce far more each {#part-3 data-section="3 Cambodia's transformation" data-topic="3.1 How jobs moved"}
+
+:::: {.columns}
+::: {.column width="43%"}
+**Share of jobs**
+
+```{python}
+c.show(c.job_shares().update_layout(width=520, height=385))
+```
+:::
+::: {.column width="33%"}
+**Output per worker in 2025**
+
+```{python}
+c.show(c.output_gap().update_layout(width=390, height=385))
+```
+:::
+::: {.column width="24%"}
+```{=html}
+<figure class="photo tall"><img src="img/construction.jpg" alt="A tower under construction behind tall grass in Phnom Penh"><figcaption>New towers going up in Phnom Penh</figcaption></figure>
+```
+:::
+::::
+
+::: {.finding}
+A worker in industry produces **4.8 times** as much as one in farming, so moving raises the average.
+:::
+
+::: {.notes}
+Industry includes garments and construction. Services includes trade, transport, tourism and government.
+Source: World Bank output, ILOSTAT jobs.
+:::
+
+## Growth has two parts: sectors improving and workers moving {data-section="3 Cambodia's transformation" data-topic="3.2 Shift-share method"}
+
+:::: {.columns}
+::: {.column width="43%"}
+$$
+\Delta P = \sum_i s_i\,\Delta p_i + \sum_i \Delta s_i\,p_i'
+$$
+
+[Sectors improving]{.improving}: same jobs, more output each
+
+[Workers moving]{.moving}: jobs shift to more productive sectors
+
+[*s* is a sector's share of jobs and *p* its output per worker. *p′* is its value at the end.]{.note}
+:::
+
+::: {.column width="5%"}
+:::
+
+::: {.column width="52%"}
+**A small example**
+
+| | Workers | Output each |
+|---|---|---|
+| Farm | 80 → 50 | 1 → 2 |
+| Factory | 20 → 50 | 5 → 6 |
+
+[Improving]{.improving}: 0.8 × 1 + 0.2 × 1 = [1.0]{.improving}
+
+[Moving]{.moving}: 0.3 × (6 − 2) = [1.2]{.moving}
+:::
+::::
+
+::: {.finding}
+Average output rises from 1.8 to 4.0. Of that 2.2, [1.0 comes from improving]{.improving} and [1.2 from moving]{.moving}.
+:::
+
+::: {.notes}
+Walk through the small example first. Farm: 80% of jobs times a gain of 1 is 0.8. Factory: 20% times 1 is 0.2. Together 1.0 from improving.
+Then moving: 30% of workers leave farms (end output 2) for factories (end output 6). 0.3 times 4 is 1.2.
+The next slide does the same with Cambodia's data.
+:::
+
+## Moving drove over half of growth to 2018, but little since {data-section="3 Cambodia's transformation" data-topic="3.3 Shift-share results"}
+
+```{python}
+c.show(c.growth_split().update_layout(height=410))
+```
+
+::: {.finding}
+**56% of growth from 1994 to 2018 came from workers moving.** Starting from 2016 instead, moving explains only 2-7%. The timing depends on the data source, as the next slide shows.
+:::
+
+::: {.notes}
+The height of each bar is yearly growth. Purple is the part from workers changing sectors.
+Over 1994-2018 as a whole, moving explains 56%. The last bar is 13%, but it is sensitive to the start year, so quote the 2016 start.
+The four periods do not average to 56%, because growth compounds and the periods grew at different speeds.
+This slide uses ILOSTAT only. ETD agrees on the total but not on the timing.
+:::
+
+## The total holds in both sources, the timing does not {data-section="3 Cambodia's transformation" data-topic="3.4 How solid is it?"}
+
+:::: {.columns}
+::: {.column width="58%"}
+**Growth from moving, by source**
+
+```{python}
+c.show(c.two_sources().update_layout(height=325))
+```
+:::
+::: {.column width="42%"}
+**Recent years, ILOSTAT only**
+
+```{python}
+c.show(c.stall().update_layout(height=325))
+```
+:::
+::::
+
+::: {.finding}
+- **Solid:** over any period of 20 years or more, moving explains 46-62% in both sources.
+- **Less solid:** the recent stall. My figure rests on one source, and starting in 2018 instead gives 13% to 56%.
+- **Outside support:** the World Bank (2024) also says this shift "has stalled since 2016".
+:::
+
+::: {.notes}
+Why 2018 is a poor start: the farm share rose briefly between 2017 and 2019, so starting there makes moving look larger.
+The World Bank quote is from its Cambodia Systematic Country Diagnostic Update, January 2024. I do not know which jobs data it used, so it supports the result but may not be independent.
+ETD ends in 2018, so it cannot check the recent years. There is also a survey change in 2019.
+The gap between sources comes from the jobs data. World Bank output with ETD jobs gives the ETD pattern.
+:::
+
+## Is Cambodia's story shared by its neighbours? {#part-4 data-section="4 Across countries" data-topic="4.1 The region"}
+
+:::: {.columns}
+::: {.column width="55%"}
+```{=html}
+<figure class="photo map"><img src="img/night.jpg" alt="Map of night lights across Southeast Asia, with Cambodia labelled"><span class="pin">Cambodia</span><figcaption>Night lights in 2016. Image: NASA Black Marble. Label added.</figcaption></figure>
+```
+:::
+::: {.column width="4%"}
+:::
+::: {.column width="41%"}
+Bangkok and Ho Chi Minh City shine. Cambodia, between them, is mostly dark.
+
+**This section asks:**
+
+1. Did the neighbours follow the same path?
+2. Does less farming go with higher output everywhere?
+3. Which countries is Cambodia most like?
+4. Can structure predict growth?
+:::
+::::
+
+::: {.notes}
+The image is an illustration, not data used in the analysis. Night lights are a rough sign of cities and economic activity.
+Cambodia is the darker area between Bangkok on the left and Ho Chi Minh City on the right.
+:::
+
+## Vietnam kept moving out of farming after 2016, Cambodia did not {data-section="4 Across countries" data-topic="4.2 Cambodia and its neighbours"}
+
+:::: {.columns}
+::: {.column width="50%"}
+**Farming, % of jobs**
+
+```{python}
+c.show(c.neighbours("agr_share", "", "{:.0f}%", height=385, top=90))
+```
+:::
+::: {.column width="50%"}
+**GDP per worker, thousand dollars (PPP)**
+
+```{python}
+c.show(c.neighbours("gdp_per_worker_ppp", "", "${:.0f}k", height=385, scale=1000))
+```
+:::
+::::
+
+::: {.finding}
+Since 2016, Vietnam's farm share fell from **42% to 25%**. Cambodia's stayed at about **37%**.
+:::
+
+::: {.notes}
+Source: ILOSTAT for jobs, World Bank for GDP per worker, adjusted for prices.
+Vietnam is in blue because it is Cambodia's closest match in the clustering, which comes next.
+Laos is left out: ILOSTAT gives a farm share of 39% and the World Bank copy gives 69%. Including or excluding Laos does not change the panel result.
+Cambodia's own figure is affected by survey changes, the latest in 2019.
+:::
+
+## Fixed effects compares each country only with itself {data-section="4 Across countries" data-topic="4.3 Panel fixed effects: method"}
+
+:::: {.columns}
+::: {.column width="42%"}
+$$
+\log P_{it} = \alpha_i + \gamma_t + \beta\,\mathrm{farm}_{it} + \delta' x_{it} + e_{it}
+$$
+
+- **α** removes what is fixed about a country, such as geography
+- **γ** removes shocks that hit every country in a year
+- **β** is what I want: the link with the farm share
+- **x** holds trade, investment, foreign investment and urban share
+
+Solved with the **normal equation** from class:
+
+$$
+b = (X^\top X)^{-1} X^\top y
+$$
+:::
+::: {.column width="3%"}
+:::
+::: {.column width="55%"}
+```{python}
+c.show(c.fixed_effects_view())
+```
+
+[Each dot is one country in one year. Cambodia is in red.]{.note}
+:::
+::::
+
+::: {.notes}
+Left chart: raw data. Rich countries farm less but also differ in many other ways, so the slope is too steep.
+Right chart: country and year averages removed. The slope falls from 5.1% to 1.9%, and to 1.8% once the controls are added.
+My solver matches the statsmodels library to 6 digits. Errors are clustered by country.
+Stripping out the averages first and then solving gives the same answer as one big regression with a dummy for every country and year.
+The effect is on log output, so 0.018 means about 1.8%.
+:::
+
+## Less farming goes with higher output, by about 1 to 2% per point {data-section="4 Across countries" data-topic="4.4 Panel fixed effects: results"}
+
+```{python}
+c.show(c.forest({
+    "1 No fixed effects": "No fixed effects",
+    "2 Country + year effects": "Country and year effects",
+    "3 + controls (preferred)": "<b>With controls (preferred)</b>",
+    "4 + human and physical capital": "Also education and capital",
+    "ETD jobs and output data": "ETD data instead",
+    "Country-specific trends": "Country trends",
+    "ASEAN only (9 countries)": "ASEAN only (9 countries)",
+}, 340))
+```
+
+::: {.finding}
+- **Solid:** the direction is the same in all 13 versions, and no single country drives it.
+- **Less solid:** the size. It shrinks to 0.7% once education and capital are included. Hollow dots are not significant.
+- This is a link, **not proof of cause**.
+:::
+
+::: {.notes}
+Without fixed effects the link looks almost three times as large, because rich countries differ in many other ways.
+ASEAN: 3.0%, but with 9 countries the suitable test gives p = 0.09.
+If asked whether ILOSTAT is independent of GDP: ILO fills gaps with models, and I could not confirm whether the sector model uses GDP. ETD is the check, and it gives 1.0%.
+:::
+
+## Cambodia moved from the farming group to the industrialising group {data-section="4 Across countries" data-topic="4.5 Similar countries"}
+
+:::: {.columns}
+::: {.column width="67%"}
+```{python}
+c.show(c.cluster_map({1: "Mostly farming", 2: "Industrialising", 3: "Service-based", 4: "Richer, more open"}))
+```
+:::
+::: {.column width="33%"}
+**Closest matches**
+
+| 1996-2004 | 2015-2023 |
+|---|---|
+| Kenya | **Vietnam** |
+| Burkina Faso | Morocco |
+| Cameroon | India |
+
+- K-means, 42 countries, 7 features
+- The move appears in 97% of 200 resampled runs
+- Groups overlap (silhouette 0.23), so read them as "similar countries"
+:::
+::::
+
+::: {.notes}
+Dots show 2015-2023. The seven features are income, farm jobs, industry jobs, urban share, education, investment and trade.
+The map squeezes them into two axes and keeps 70% of the variation. The grouping uses all seven.
+I chose 4 groups by silhouette score. The move disappears only with 3 groups. Laos is left out because it has too few complete years.
+:::
+
+## Structure helps only a little in predicting growth {data-section="4 Across countries" data-topic="4.6 Prediction"}
+
+:::: {.columns}
+::: {.column width="47%"}
+**Error when predicting the next 5 years**
+
+```{python}
+c.show(c.model_errors())
+```
+
+- Ridge is **6% better** than guessing the average, and wins in 13 of 16 years
+- **Fast or slow growth:** naive Bayes (AUC 0.69) only ties the rule "fast before, fast again" (0.69). The tree is worse (0.63)
+:::
+::: {.column width="3%"}
+:::
+::: {.column width="50%"}
+**Cambodia: the model missed the slowdown**
+
+```{python}
+c.show(c.cambodia_forecast().update_layout(height=300))
+```
+
+**Where it fails**
+
+- 0.8 points too high on average, as growth slowed worldwide
+- Collapses such as Venezuela and Yemen
+:::
+::::
+
+::: {.notes}
+Trained on 1996-2008, tested on 2013-2020. The gap stops any outcome in training from overlapping the test period.
+For 2017 to 2019, ridge predicted 3.8 to 4.0% a year for Cambodia. Actual growth was 2.0 to 2.3%.
+The ridge gain is small: it is only borderline significant without Venezuela, and not significant on the 45 main countries alone.
+No neural network, because there are too few countries.
+:::
+
+## Live demo: the dashboard {#part-5 data-section="5 Demo and conclusion" data-topic="5.1 Demo"}
+
+```{=html}
+<div class="shots">
+<figure><img src="img/shift_share.png" alt="Shift-share explorer page"><figcaption><b>1. Shift-share explorer</b><br>Pick any two years, then switch the data source</figcaption></figure>
+<figure><img src="img/panel.png" alt="Panel fixed effects page"><figcaption><b>2. Panel fixed effects</b><br>Remove country averages and watch the slope flatten</figcaption></figure>
+<figure><img src="img/clusters.png" alt="Similar countries page"><figcaption><b>3. Similar countries</b><br>Follow Cambodia, or any other country, over time</figcaption></figure>
+</div>
+```
+
+Seven pages, built with Streamlit, running at `localhost:8501`
+
+::: {.notes}
+Start the app before the talk: streamlit run app.py
+Demo order: shift-share explorer, 1994 to 2018, ILOSTAT then ETD (56% and 55%). Then change the period to 2004 to 2011 (36% and 10%).
+Panel page: switch from raw data to after removing averages. Similar countries: Cambodia, then let someone pick a country.
+If the app fails, talk through these screenshots.
+:::
+
+## Moving workers paid off, but that source of growth looks weaker now {data-section="5 Demo and conclusion" data-topic="5.2 Conclusion"}
+
+:::: {.columns}
+::: {.column width="36%"}
+**Findings**
+
+1. Moving explains about 55% of growth, 1994-2018
+2. Less farming goes with 1-2% more output per point
+3. Cambodia now looks most like Vietnam
+4. Structure barely predicts growth
+:::
+::: {.column width="32%"}
+**Limits**
+
+- Sources disagree on timing
+- My evidence for the recent stall rests on one source
+- Surveys changed in 2000, 2007, 2012 and 2019
+- Links, not causes
+:::
+::: {.column width="32%"}
+**Future work**
+
+- Use Cambodia's survey records directly
+- Compare provinces
+- Add a second source after 2018
+- Look for a design that can test cause
+:::
+::::
+
+::: {.finding}
+If moving stays weak, growth will depend on **sectors improving**: better farms, factories and services.
+:::
+
+::: {.notes}
+Answer the title question directly: over half of growth to 2018 came from moving. Since about 2016 it seems to have stalled, but only one source covers those years.
+The last line is my reading of the results, not something the models prove.
+:::
+
+## References {data-section="5 Demo and conclusion" data-topic="5.3 References"}
+
+:::: {.columns .refs}
+::: {.column width="48%"}
+**Data**
+
+World Bank. *World Development Indicators*.
+
+ILO. *ILOSTAT, ILO modelled estimates*.
+
+Feenstra, Inklaar and Timmer (2015). The Next Generation of the Penn World Table. *American Economic Review*. Data: version 11.0.
+
+de Vries et al. (2021). The Economic Transformation Database: Content, Sources, and Methods. UNU-WIDER.
+:::
+::: {.column width="4%"}
+:::
+::: {.column width="48%"}
+**Literature, course and tools**
+
+McMillan and Rodrik (2011). Globalization, Structural Change, and Productivity Growth. NBER.
+
+World Bank (2024). *Cambodia: Second-generation Systematic Country Diagnostic Update*.
+
+Chen Sovann. Course modules, AI101 and Machine Learning.
+
+Anthropic (2026). *Claude* [AI assistant].
+:::
+::::
+
+::: {.note}
+Images: [NASA Black Marble 2016](https://worldview.earthdata.nasa.gov/?l=VIIRS_Black_Marble&p=geographic&v=92,-9,132,20) (night lights, label added); [IRRI](https://commons.wikimedia.org/w/index.php?curid=5386076) (title), [Brad Collis](https://commons.wikimedia.org/wiki/File:Cambodian_farmers_planting_rice.jpg), [KY Geologist](https://commons.wikimedia.org/wiki/File:Remorque.jpg), [shankar s.](https://www.flickr.com/photos/77742560@N06/14064627138), all [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/); [Looppty](https://commons.wikimedia.org/w/index.php?curid=160994961) (skyline), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); [Piseth Mao](https://www.pexels.com/photo/modern-skyscrapers-in-phnom-penh-cambodia-16235769/) (towers), Pexels; [Virak Khun](https://unsplash.com/photos/gray-concrete-bridge-over-river-XtDjk7ezZk4) (flyover), Unsplash. Resized or cropped.
+:::
+
+::: {.finding .aiuse}
+**AI use:** Claude found and downloaded the data, wrote most of the code, ran the analysis, and drafted the dashboard and slides.
+:::
+
+::: {.notes}
+The course honour code asks for AI assistants to be cited. The line at the bottom says what Claude did.
+:::
+
+## {.closing}
+
+```{=html}
+<div class="cover-text"><p class="title">Thank you</p><p class="subtitle">Questions?</p></div>
+<figure class="framed landscape"><img src="img/skyline.jpg" alt="Phnom Penh skyline"><figcaption>Phnom Penh, December 2024</figcaption></figure>
+```
+
+::: {.notes}
+Backup slides follow: the full regression table and the country groups.
+:::
+
+## Full regression table {data-section="Backup" data-topic="Regression table"}
+
+```{python}
+names = {"agr_share": "Farm share (points)", "trade_pct_gdp": "Trade, % of GDP", "investment_pct_gdp": "Investment, % of GDP", "fdi_pct_gdp": "Foreign investment, % of GDP",
+         "urban_pct": "Urban share, %", "human_capital": "Education index", "log_capital_per_worker": "Capital per worker (log)"}
+r = c.load("fe_results").query("group == 'main'")
+cell = lambda t: f"{t.coef:.4f}{'*' if t.p < 0.05 else ''} ({t.se:.4f})"
+tab = r.assign(cell=r.apply(cell, axis=1)).pivot(index="variable", columns="model", values="cell").reindex(names).rename(index=names).fillna("")
+tab.columns = ["(1) No effects", "(2) Country, year", "(3) Preferred", "(4) + capital"]
+one = r.drop_duplicates("model").set_index("model")
+tab.loc["Countries"] = one.countries.astype(str).tolist()
+tab.loc["Rows"] = one.n.map("{:,}".format).tolist()
+tab.loc["R² (within, except model 1)"] = one.r2_within.map("{:.2f}".format).tolist()
+Markdown("::: {.small}\n" + tab.rename_axis("Log output per worker").reset_index().to_markdown(index=False) + "\n:::")
+```
+
+[Standard errors in brackets, clustered by country. * p < 0.05. With the bootstrap test, the farm share in model 4 has p = 0.11.]{.note}
+
+## Countries in each group, 2015-2023 {data-section="Backup" data-topic="Country groups"}
+
+```{python}
+d = c.load("clusters").query("window == 'late'")
+names = {1: "Mostly farming", 2: "Industrialising", 3: "Service-based", 4: "Richer, more open"}
+short = {"Hong Kong SAR, China": "Hong Kong", "Korea, Rep.": "South Korea", "Egypt, Arab Rep.": "Egypt", "Brunei Darussalam": "Brunei"}
+p = c.load("cluster_profiles").set_index("cluster")
+t = pd.DataFrame([{"Group": f"**{names[i]}**", "Farm jobs": f"{p.agr_share[i]:.0f}%", "GDP per worker": f"${p.gdp_per_worker_ppp[i]:,.0f}",
+                   "Countries": ", ".join(sorted(g.country.replace(short)))} for i, g in d.groupby("cluster")])
+Markdown("::: {.small}\n" + t.to_markdown(index=False) + "\n:::")
+```
+
+[Averages cover both periods. GDP per worker is adjusted for prices (PPP).]{.note}

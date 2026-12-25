@@ -1,0 +1,7 @@
+iso3,complete_years,reason
+MMR,0,"trade_pct_gdp 100% missing, investment_pct_gdp 100% missing"
+MOZ,0,investment_pct_gdp 100% missing
+MWI,7,"trade_pct_gdp 74% missing, investment_pct_gdp 74% missing"
+NGA,0,"trade_pct_gdp 100% missing, investment_pct_gdp 100% missing"
+TWN,0,not in WDI
+TZA,8,"trade_pct_gdp 71% missing, investment_pct_gdp 71% missing"

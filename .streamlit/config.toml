@@ -1,0 +1,15 @@
+# No "base" here: the app follows the visitor's device, and they can switch in the menu (Settings > Theme)
+[theme.light]
+primaryColor = "#257de0"
+
+[theme.dark]
+primaryColor = "#338ced"
+backgroundColor = "#12161d"
+secondaryBackgroundColor = "#1c222c"
+textColor = "#e8eaed"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"
