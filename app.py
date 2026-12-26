@@ -3,7 +3,6 @@ import streamlit as st
 
 st.set_page_config(page_title="Cambodia: structural transformation", page_icon=":material/monitoring:", layout="wide")
 
-st.sidebar.caption(":material/dark_mode: Night mode: open the ⋮ menu at the top right, then Settings.")
 
 
 @st.fragment(run_every=2)

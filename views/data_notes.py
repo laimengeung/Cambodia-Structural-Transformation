@@ -3,6 +3,7 @@ import streamlit as st
 from ui import DATA, load
 
 st.title("Data and limits")
+st.link_button("View the presentation", "https://laimengeung.github.io/Cambodia-Structural-Transformation/slides/slides.html", icon=":material/slideshow:")
 st.subheader("Sources")
 st.markdown("""
 | Source | Used for | Years |
